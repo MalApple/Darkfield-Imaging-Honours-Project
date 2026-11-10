@@ -14,6 +14,7 @@ import traceback
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import run_single_pair
+import run_umpa
 from region_viewer import open_region_viewer
 
 # ARDUINO SETUP
@@ -515,9 +516,37 @@ def read_inputs():
         print("Pixel size, propagation, wavelength, gamma and the region boxes must all be filled in with numbers")
         return None
 
+def run_umpa_clicked():
+    if not (reference_var.get() and sample_var.get() and dark_output_var.get()):
+        print("Choose the reference image, sample image and darkfield output folder first")
+        return
+    try:
+        window = int(umpa_window_var.get())
+        step = int(umpa_step_var.get())
+        max_shift = int(umpa_shift_var.get())
+    except ValueError:
+        print("UMPA window, step and max shift must be whole numbers")
+        return
+    if window < 1 or step < 1 or max_shift < 1:
+        print("UMPA window, step and max shift must all be at least 1")
+        return
+    run_in_background(
+        run_umpa.run,
+        reference_image=reference_var.get(),
+        sample_image=sample_var.get(),
+        save_dir=dark_output_var.get(),
+        window=window,
+        step=step,
+        max_shift=max_shift,
+    )
+
 def run_clicked():
-    if method_var.get() != 'Fokker-Planck':
-        print(method_var.get() + " has not been added yet")
+    method = method_var.get()
+    if method == 'UMPA':
+        run_umpa_clicked()
+        return
+    if method != 'Fokker-Planck':
+        print(method + " has not been added yet")
         return
     inputs = read_inputs()
     if inputs:
@@ -597,13 +626,14 @@ gamma_var = StringVar(value='720')
 
 def add_number_row(parent, row, label_text, var):
     Label(parent, text=label_text, font=("Helvetica", 10)).grid(row=row, column=0, sticky='w', padx=5, pady=3)
-    Entry(parent, textvariable=var, validate='key', validatecommand=vcmd_number).grid(
-        row=row, column=1, columnspan=2, sticky='ew', padx=5, pady=3)
+    entry = Entry(parent, textvariable=var, validate='key', validatecommand=vcmd_number)
+    entry.grid(row=row, column=1, columnspan=2, sticky='ew', padx=5, pady=3)
+    return entry
 
 add_number_row(analysis_frame, 2, 'Pixel size (µm):', pixel_size_var)
 add_number_row(analysis_frame, 3, 'Propagation (µm):', propagation_var)
 add_number_row(analysis_frame, 4, 'Wavelength (µm):', wavelength_var)
-add_number_row(analysis_frame, 5, 'Gamma (δ/β):', gamma_var)
+gamma_entry = add_number_row(analysis_frame, 5, 'Gamma (δ/β):', gamma_var)
 
 
 # REGION FRAME (left) - the air patch (no specimen) and the signal patch (inside the specimen)
@@ -654,6 +684,42 @@ add_number_row(scan_frame, 2, 'Steps:', scan_steps_var)
 
 scan_button = Button(scan_frame, text='Run Gamma Scan', command=scan_clicked)
 scan_button.grid(row=3, column=0, columnspan=3, sticky='ew', padx=5, pady=5)
+
+# UMPA SETTINGS FRAME (right) - shown in place of the Gamma Scan frame when the method is UMPA
+umpa_frame = LabelFrame(root, text='UMPA Settings')
+umpa_frame.columnconfigure(1, weight=1)
+
+umpa_window_var = StringVar(value='2')
+umpa_step_var = StringVar(value='4')
+umpa_shift_var = StringVar(value='4')
+
+def add_int_row(parent, row, label_text, var):
+    Label(parent, text=label_text, font=("Helvetica", 10)).grid(row=row, column=0, sticky='w', padx=5, pady=3)
+    Entry(parent, textvariable=var, validate='key', validatecommand=vcmd).grid(
+        row=row, column=1, sticky='ew', padx=5, pady=3)
+
+add_int_row(umpa_frame, 0, 'Window half-width (px):', umpa_window_var)
+add_int_row(umpa_frame, 1, 'Step (px):', umpa_step_var)
+add_int_row(umpa_frame, 2, 'Max shift (px):', umpa_shift_var)
+WrappingLabel(
+    umpa_frame,
+    text='Gamma and the regions are not used by UMPA.',
+    font=("Helvetica", 9),
+    justify='left',
+    anchor='w'
+).grid(row=3, column=0, columnspan=2, sticky='ew', padx=5, pady=3)
+
+def on_method_changed(event=None):
+    if method_var.get() == 'UMPA':
+        scan_frame.grid_remove()
+        umpa_frame.grid(row=3, column=1, sticky='nsew', padx=10, pady=5)
+        gamma_entry.config(state=DISABLED)
+    else:
+        umpa_frame.grid_remove()
+        scan_frame.grid()
+        gamma_entry.config(state=NORMAL)
+
+method_dropdown.bind('<<ComboboxSelected>>', on_method_changed)
 
 
 # disable every screen control until the motor has homed
