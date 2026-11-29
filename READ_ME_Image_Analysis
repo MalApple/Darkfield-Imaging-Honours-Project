@@ -1,0 +1,2 @@
+The image analysis code can be used to calculate the signal-to-noise and contrast-to-noise ratios of dark field and original x-ray images.
+The user can run any number of image pairs through the code by defining the directory
