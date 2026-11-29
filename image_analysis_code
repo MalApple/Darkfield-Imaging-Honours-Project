@@ -5,8 +5,8 @@ import os
 import pandas as pd
 
 
-# Fetch directory with data files
-directory_file_path = r'C:\Users\meije\PycharmProjects\dark-field-extraction' #input("Please input the absolute file path of the directory in which your data files are located: ")
+# Input the directory with data files (the tiff files of the dark field image pairs)
+directory_file_path = r'C:\Users\meije\PycharmProjects\dark-field-extraction' 
 # Function to search for specific files in a directory. Returns a list of filenames that contain any of the strings in the input list
 def get_file_names_with_strings(str_list):
     full_list = os.listdir(directory_file_path) # Directory where DF and OG TIFF files are stored
